@@ -8,7 +8,6 @@
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
     :root {
-      /* Theme Variables */
       --bg: #0C0B0F;
       --card: #15141A;
       --card2: #1D1A22;
@@ -53,12 +52,8 @@
       background: rgba(255, 0, 0, 0.2); color: #ff6b6b; border: 1px solid #ff6b6b;
       padding: 4px 10px; font-size: 11px; margin-left: auto;
     }
-    .btn-delete:hover { background: rgba(255, 0, 0, 0.4); }
     .btn-gps {
       background: #2980b9; color: white; padding: 4px 10px; font-size: 11px; border:none;
-    }
-    .btn-otp {
-      background: #e67e22; color: white; font-weight: 600;
     }
 
     /* Header */
@@ -83,7 +78,7 @@
     .hero {
       width: 100%; height: 380px;
       background: linear-gradient(to right, rgba(139,0,0,0.75), rgba(12,11,15,0.85)),
-                  url("https://i.postimg.cc/76qWxHWs/Screenshot-2025-12-13-042811.png");
+                  url("https://i.postimg.cc/gc7KJ9R9/Chat-GPT-Image-Dec-10-2025-02-22-36-AM.png");
       background-size: cover; background-position: center;
       display: flex; justify-content: center; align-items: center; text-align: center;
       border-bottom: 1px solid var(--border); box-shadow: 0 30px 65px rgba(139,0,0,0.6);
@@ -150,7 +145,7 @@
     .wishlist-btn-inline.active { color: var(--accent); border-color: var(--accent); background: rgba(139,0,0,0.2); }
     .size-select { width: 100%; padding: 5px; border-radius: 8px; border: 1px solid var(--border); background: #252028; color: var(--cream); font-size: 12px; }
 
-    /* FIXED CART DRAWER */
+    /* CART DRAWER */
     .cart-drawer {
       position: fixed; top: 0; right: 0; width: 100%; max-width: 380px; height: 100vh;
       background: var(--card); border-left: 1px solid var(--border);
@@ -313,8 +308,7 @@
     <h3 style="margin:0;color:var(--cream)">Your Cart</h3>
     <button id="closeCartBtn" class="btn btn-ghost">✕</button>
   </div>
-  <div id="cartItems" class="cart-body">
-    </div>
+  <div id="cartItems" class="cart-body"></div>
   <div class="cart-footer">
     <div style="display:flex; justify-content:space-between; margin-bottom:10px; color:#fff;">
       <span>Total</span> <span id="cartTotal">₹0</span>
@@ -368,20 +362,9 @@
       <input id="coAddr" placeholder="Shipping Address">
       <button class="btn btn-gps" onclick="window.locateUser('coAddr')">📍</button>
     </div>
-    
-    <div style="margin-top:10px; border-top:1px solid var(--border); padding-top:10px;">
-      <label style="font-size:12px; color:#aaa">Verify Phone Number</label>
-      <div style="display:flex; gap:5px;">
-        <input id="coPhone" type="number" placeholder="Mobile Number (10 digits)">
-        <button id="getOtpBtn" class="btn btn-otp">Get OTP</button>
-      </div>
-      
-      <div id="otpSection" class="hidden" style="margin-top:5px;">
-        <input id="otpInput" type="number" placeholder="Enter OTP">
-        <button id="verifyOrderBtn" class="btn btn-primary" style="width:100%">Verify & Place Order</button>
-      </div>
+    <div style="margin-top:15px;">
+      <button id="payBtn" class="btn btn-primary" style="width:100%">Pay Now</button>
     </div>
-
     <button onclick="document.getElementById('checkoutModal').classList.add('hidden')" class="btn btn-ghost" style="width:100%; margin-top:5px;">Cancel</button>
   </div>
 </div>
@@ -390,7 +373,7 @@
   <div class="modal success-modal">
     <div class="checkmark">✔</div>
     <h3>Order Placed!</h3>
-    <p style="color:#aaa; font-size:13px; margin-bottom:15px;">Your order has been successfully placed.</p>
+    <p style="color:#aaa; font-size:13px; margin-bottom:15px;">Thank you! Your payment was successful.</p>
     <button onclick="document.getElementById('successModal').classList.add('hidden')" class="btn btn-primary" style="width:100%; background:var(--success); border-color:var(--success);">Awesome</button>
   </div>
 </div>
@@ -461,7 +444,6 @@
   let wishlist = new Set(JSON.parse(localStorage.getItem("wishlist") || "[]"));
   let currentGalleryImages = [];
   let currentGalleryIndex = 0;
-  let secretOtp = null;
   const SIZE_KEYS = ["S","M","L","XL"];
 
   const DEFAULT_PRODUCTS = [
@@ -577,14 +559,14 @@
     });
   }
 
-  // --- CART SYSTEM (FIXED) ---
+  // --- CART SYSTEM ---
   function addToCart(p, size) {
     const item = state.cart.find(i => i.id === p.id && i.size === size);
     if(item) item.qty++;
     else state.cart.push({ id: p.id, name: p.name, price: p.price, size, qty: 1 });
     renderCart();
     toast("Added to Cart");
-    $("cartDrawer").classList.add("open"); // Open drawer when adding
+    $("cartDrawer").classList.add("open");
   }
 
   function renderCart() {
@@ -610,26 +592,20 @@
   }
   
   window.removeCart = (i) => { state.cart.splice(i,1); renderCart(); };
-  
-  // Open/Close Cart Logic
   $("cartNavBtn").onclick = () => $("cartDrawer").classList.add("open");
   $("closeCartBtn").onclick = () => $("cartDrawer").classList.remove("open");
 
-  // --- CHECKOUT & OTP ---
+  // --- CHECKOUT & RAZORPAY ---
   $("checkoutBtn").onclick = () => {
     if(!state.cart.length) return toast("Cart is empty");
-    $("cartDrawer").classList.remove("open"); // Close drawer
+    $("cartDrawer").classList.remove("open");
     if(state.user) {
       $("coName").value = state.user.displayName || "";
       $("coEmail").value = state.user.email || "";
       fetchUserProfile(state.user.uid).then(data => {
         if(data && data.address) $("coAddr").value = data.address;
-        if(data && data.phone) $("coPhone").value = data.phone;
       });
     }
-    $("otpSection").classList.add("hidden");
-    $("otpInput").value = "";
-    secretOtp = null;
     $("checkoutModal").classList.remove("hidden");
   };
 
@@ -647,43 +623,52 @@
     }, () => toast("Permission denied"));
   };
 
-  $("getOtpBtn").onclick = () => {
-    const phone = $("coPhone").value;
-    if(!phone || phone.length < 10) return toast("Invalid Phone Number");
-    secretOtp = Math.floor(100000 + Math.random() * 900000);
-    alert(`Your Kum-Kum Verification Code is: ${secretOtp}`);
-    $("otpSection").classList.remove("hidden");
-    toast("OTP Sent!");
-  };
-
-  $("verifyOrderBtn").onclick = async () => {
-    const enteredOtp = $("otpInput").value;
-    if(enteredOtp != secretOtp) return toast("Incorrect OTP!");
-    
+  // RAZORPAY INTEGRATION
+  $("payBtn").onclick = () => {
     const name = $("coName").value;
     const email = $("coEmail").value;
     const addr = $("coAddr").value;
-    const phone = $("coPhone").value;
     
     if(!name || !addr) return toast("Fill all details");
     
-    toast("Processing...");
-    const order = {
-      customer: { name, email, addr, phone },
-      items: state.cart,
-      total: state.cart.reduce((a,b)=>a+(b.price*b.qty),0),
-      status: "New",
-      date: new Date().toISOString(),
-      email: email
+    // Calculate total in paise
+    const { total } = state.cart.reduce((acc, item) => ({total: acc.total + (item.price*item.qty)}), {total:0});
+    
+    const options = {
+      "key": "rzp_test_RskAWhxb2FKFdE", // <--- PASTE KEY HERE
+      "amount": total * 100, // paise
+      "currency": "INR",
+      "name": "Kum-Kum Store",
+      "description": "Payment for Order",
+      "handler": async function (response) {
+          // PAYMENT SUCCESS
+          toast("Payment Successful!");
+          const order = {
+            customer: { name, email, addr },
+            items: state.cart,
+            total: total,
+            paymentId: response.razorpay_payment_id,
+            status: "Paid",
+            date: new Date().toISOString(),
+            email: email
+          };
+          
+          try {
+            await addDoc(collection(db, "orders"), order);
+            state.cart = []; renderCart();
+            $("checkoutModal").classList.add("hidden");
+            $("successModal").classList.remove("hidden");
+          } catch(e) { toast("Error saving order"); }
+      },
+      "prefill": {
+          "name": name,
+          "email": email
+      },
+      "theme": { "color": "#8B0000" }
     };
     
-    try {
-      await addDoc(collection(db, "orders"), order);
-      state.cart = []; renderCart();
-      $("checkoutModal").classList.add("hidden");
-      $("successModal").classList.remove("hidden");
-      if(state.user) setDoc(doc(db, "users", state.user.uid), { phone: phone }, { merge: true });
-    } catch(e) { toast("Error placing order"); }
+    const rzp1 = new Razorpay(options);
+    rzp1.open();
   };
 
   // --- ADMIN FUNCTIONS ---
@@ -703,8 +688,7 @@
           </div>
           <div style="color:#aaa; margin:2px 0;">${new Date(o.date).toLocaleDateString()} • ${o.status}</div>
           <div style="font-size:11px;">${o.items.map(i=>`${i.name}(${i.size})`).join(", ")}</div>
-          <div style="display:flex; justify-content:space-between; margin-top:5px; align-items:center;">
-             <span style="font-size:11px; color:#888;">Phone: ${o.customer.phone}</span>
+          <div style="display:flex; justify-content:flex-end; margin-top:5px;">
              <button class="btn btn-delete" onclick="window.deleteOrder('${d.id}')">🗑 Remove</button>
           </div>
         `;
@@ -713,7 +697,6 @@
     });
   }
 
-  // STRICT DELETE ORDER FUNCTION
   window.deleteOrder = async (id) => {
     const confirmation = prompt("To confirm deletion, type exactly:\nYES REMOVE THIS ORDER");
     if(confirmation === "YES REMOVE THIS ORDER") {
@@ -841,7 +824,6 @@
     await addDoc(collection(db, "products"), p); e.target.reset(); toast("Product Added!");
   };
 
-  // Gallery
   function openGallery(images) { currentGalleryImages = images; currentGalleryIndex = 0; updateGalleryView(); $("galleryModal").classList.remove("hidden"); }
   function updateGalleryView() { $("galleryImg").src = currentGalleryImages[currentGalleryIndex]; $("imgCounter").textContent = `${currentGalleryIndex + 1} / ${currentGalleryImages.length}`; }
   $("nextImgBtn").onclick = () => { currentGalleryIndex = (currentGalleryIndex + 1) % currentGalleryImages.length; updateGalleryView(); };
